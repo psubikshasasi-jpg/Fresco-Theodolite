@@ -130,6 +130,49 @@ class BackgroundRenderer {
   }
 }
 
+class MovingPlatform extends Platform {
+  constructor(x, y, width, height, endX, endY, speed = 1.2) {
+    super(x, y, width, height, "moving");
+    this.startX = x;
+    this.startY = y;
+    this.endX = endX;
+    this.endY = endY;
+    this.speed = speed;
+    this.time = 0;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.time += dt * this.speed;
+    // Smooth sine-eased ping-pong interpolation
+    const t = 0.5 - 0.5 * Math.cos(this.time);
+    this.x = this.startX + (this.endX - this.startX) * t;
+    this.y = this.startY + (this.endY - this.startY) * t;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Pulley-driven Renaissance timber platform
+    ctx.fillStyle = "#6e4b2a";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+
+    // Brass pulley wheels at ends
+    ctx.fillStyle = "#d4af37";
+    ctx.beginPath();
+    ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 class Platform {
   constructor(x, y, width, height, type = "scaffold") {
     this.x = x;
@@ -272,6 +315,49 @@ class UnstableTile extends Platform {
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+}
+
+class MovingPlatform extends Platform {
+  constructor(x, y, width, height, endX, endY, speed = 1.2) {
+    super(x, y, width, height, "moving");
+    this.startX = x;
+    this.startY = y;
+    this.endX = endX;
+    this.endY = endY;
+    this.speed = speed;
+    this.time = 0;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.time += dt * this.speed;
+    // Smooth sine-eased ping-pong interpolation
+    const t = 0.5 - 0.5 * Math.cos(this.time);
+    this.x = this.startX + (this.endX - this.startX) * t;
+    this.y = this.startY + (this.endY - this.startY) * t;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Pulley-driven Renaissance timber platform
+    ctx.fillStyle = "#6e4b2a";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+
+    // Brass pulley wheels at ends
+    ctx.fillStyle = "#d4af37";
+    ctx.beginPath();
+    ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }
@@ -468,6 +554,49 @@ class Player {
     const scopeSwing = isRunning ? runCycle * 2 : 0;
     ctx.fillRect(scopeX, bodyY + 20 + scopeSwing, 10, 4);
 
+    ctx.restore();
+  }
+}
+
+class MovingPlatform extends Platform {
+  constructor(x, y, width, height, endX, endY, speed = 1.2) {
+    super(x, y, width, height, "moving");
+    this.startX = x;
+    this.startY = y;
+    this.endX = endX;
+    this.endY = endY;
+    this.speed = speed;
+    this.time = 0;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.time += dt * this.speed;
+    // Smooth sine-eased ping-pong interpolation
+    const t = 0.5 - 0.5 * Math.cos(this.time);
+    this.x = this.startX + (this.endX - this.startX) * t;
+    this.y = this.startY + (this.endY - this.startY) * t;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Pulley-driven Renaissance timber platform
+    ctx.fillStyle = "#6e4b2a";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+
+    // Brass pulley wheels at ends
+    ctx.fillStyle = "#d4af37";
+    ctx.beginPath();
+    ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }
@@ -680,6 +809,49 @@ class Theodolite {
   }
 }
 
+class MovingPlatform extends Platform {
+  constructor(x, y, width, height, endX, endY, speed = 1.2) {
+    super(x, y, width, height, "moving");
+    this.startX = x;
+    this.startY = y;
+    this.endX = endX;
+    this.endY = endY;
+    this.speed = speed;
+    this.time = 0;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.time += dt * this.speed;
+    // Smooth sine-eased ping-pong interpolation
+    const t = 0.5 - 0.5 * Math.cos(this.time);
+    this.x = this.startX + (this.endX - this.startX) * t;
+    this.y = this.startY + (this.endY - this.startY) * t;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Pulley-driven Renaissance timber platform
+    ctx.fillStyle = "#6e4b2a";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+
+    // Brass pulley wheels at ends
+    ctx.fillStyle = "#d4af37";
+    ctx.beginPath();
+    ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -705,6 +877,7 @@ class Game {
     this.failReason = "Fell into the Chasm!";
     this.bridgeSolid = false;
     this.unstableTiles = [];
+    this.movingPlatforms = [];
     this.theodolites = [];
     this.anchors = [];
     this.successTimer = 0;
@@ -769,6 +942,10 @@ class Game {
       this.unstableTiles = [
         new UnstableTile(370, 370, 90, 16),
         new UnstableTile(675, 285, 90, 16),
+      ];
+      this.movingPlatforms = [
+        new MovingPlatform(125, 455, 85, 16, 185, 455, 1.4), // Horizontal shuttle
+        new MovingPlatform(455, 365, 85, 16, 455, 310, 1.3), // Vertical lift
       ];
       this.laserBridge = new Platform(620, 250, 205, 14, "bridge");
       this.goal = { x: 875, y: 194, width: 42, height: 56 };
@@ -842,9 +1019,26 @@ class Game {
 
     if (this.failed) return;
 
+    // Update moving platforms and carry player if standing on one
+    for (const mp of this.movingPlatforms) {
+      const wasStanding =
+        this.player.onGround &&
+        Math.abs(this.player.y + this.player.height - mp.y) <= 4 &&
+        this.player.x + this.player.width > mp.x &&
+        this.player.x < mp.x + mp.width;
+
+      mp.update(dt);
+
+      if (wasStanding) {
+        this.player.x += mp.dx;
+        this.player.y += mp.dy;
+      }
+    }
+
     const solidUnstable = this.unstableTiles.filter((t) => t.isSolid());
     const activePlatforms = [
       ...this.basePlatforms,
+      ...this.movingPlatforms,
       ...solidUnstable,
       ...(this.bridgeSolid && this.laserBridge ? [this.laserBridge] : []),
     ];
@@ -932,6 +1126,10 @@ class Game {
 
     for (const platform of this.basePlatforms) {
       platform.draw(this.ctx);
+    }
+
+    for (const mp of this.movingPlatforms) {
+      mp.draw(this.ctx);
     }
 
     for (const tile of this.unstableTiles) {
