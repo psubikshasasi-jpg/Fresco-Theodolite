@@ -178,6 +178,104 @@ class Platform {
   }
 }
 
+class UnstableTile extends Platform {
+  constructor(x, y, width, height) {
+    super(x, y, width, height, "unstable");
+    this.maxCountdown = 2.0;
+    this.reset();
+  }
+
+  reset() {
+    this.state = "intact"; // "intact" | "crumbling" | "gone"
+    this.countdown = this.maxCountdown;
+    this.shakeX = 0;
+    this.shakeY = 0;
+  }
+
+  trigger() {
+    if (this.state === "intact") {
+      this.state = "crumbling";
+    }
+  }
+
+  isSolid() {
+    return this.state !== "gone";
+  }
+
+  update(dt, player) {
+    if (this.state === "gone") return;
+
+    // Detect if player is standing on this tile
+    const playerBottom = player.y + player.height;
+    const onTop =
+      player.onGround &&
+      Math.abs(playerBottom - this.y) <= 2 &&
+      player.x + player.width > this.x &&
+      player.x < this.x + this.width;
+
+    if (onTop) {
+      this.trigger();
+    }
+
+    if (this.state === "crumbling") {
+      this.countdown -= dt;
+      const urgency = 1 - Math.max(0, this.countdown) / this.maxCountdown;
+      const amplitude = 1.5 + urgency * 4;
+      this.shakeX = (Math.random() - 0.5) * 2 * amplitude;
+      this.shakeY = (Math.random() - 0.5) * amplitude;
+
+      if (this.countdown <= 0) {
+        this.state = "gone";
+        this.shakeX = 0;
+        this.shakeY = 0;
+      }
+    }
+  }
+
+  draw(ctx) {
+    if (this.state === "gone") return;
+
+    ctx.save();
+    const dx = this.x + this.shakeX;
+    const dy = this.y + this.shakeY;
+
+    if (this.state === "crumbling") {
+      const urgency = 1 - Math.max(0, this.countdown) / this.maxCountdown;
+      const pulse = 0.5 + 0.5 * Math.sin(urgency * Math.PI * 12);
+      ctx.fillStyle = urgency > 0.6 ? "#b8432e" : "#9c5e34";
+      ctx.fillRect(dx, dy, this.width, this.height);
+
+      // Warning glow border
+      ctx.strokeStyle = `rgba(255, 160, 60, ${0.4 + pulse * 0.6})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(dx, dy, this.width, this.height);
+
+      // Countdown progress bar
+      const ratio = Math.max(0, this.countdown / this.maxCountdown);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(dx + 4, dy + this.height - 5, (this.width - 8) * ratio, 3);
+    } else {
+      // Intact weathered plaster-wood tile
+      ctx.fillStyle = "#8c6d4f";
+      ctx.fillRect(dx, dy, this.width, this.height);
+      ctx.fillStyle = "#b59472";
+      ctx.fillRect(dx, dy, this.width, 4);
+
+      // Subtle crack lines indicating fragility
+      ctx.strokeStyle = "rgba(40, 25, 15, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(dx + this.width * 0.3, dy + 2);
+      ctx.lineTo(dx + this.width * 0.38, dy + 10);
+      ctx.moveTo(dx + this.width * 0.7, dy + 3);
+      ctx.lineTo(dx + this.width * 0.64, dy + 12);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
 class Player {
   constructor(x, y) {
     this.spawnX = x;
@@ -566,32 +664,51 @@ class Game {
 
     this.input = new InputHandler();
     this.background = new BackgroundRenderer(this.width, this.height);
-    this.player = new Player(60, this.height - 110);
-    this.theodolite = new Theodolite(295, this.height - 48);
-
-    this.basePlatforms = [
-      // Left and right stone ledges separated by a chasm (340..620)
-      new Platform(0, this.height - 48, 340, 48, "ground"),
-      new Platform(620, this.height - 48, 340, 48, "ground"),
-      // Elevated wooden scaffold platforms
-      new Platform(110, 395, 150, 18, "scaffold"),
-      new Platform(220, 310, 140, 18, "scaffold"),
-    ];
-
-    // Receiving mosaic anchor on the far side of the chasm
-    this.anchor = { x: 632, y: this.height - 82, radius: 14 };
-
-    // Solid laser viaduct platform across the chasm
-    this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
-    this.bridgeSolid = false;
-
-    // Fresco Altar goal on the right ledge
-    this.goal = { x: 845, y: this.height - 104, width: 42, height: 56 };
-    this.levelComplete = false;
+    this.currentLevel = 1;
+    this.loadLevel(1);
 
     this.lastTime = 0;
     this.loop = this.loop.bind(this);
     this.bindTheodoliteControls();
+  }
+
+  loadLevel(levelNum) {
+    this.currentLevel = levelNum;
+    this.levelComplete = false;
+    this.bridgeSolid = false;
+    this.unstableTiles = [];
+
+    if (levelNum === 1) {
+      this.player = new Player(60, this.height - 110);
+      this.theodolite = new Theodolite(295, this.height - 48);
+      this.basePlatforms = [
+        new Platform(0, this.height - 48, 340, 48, "ground"),
+        new Platform(620, this.height - 48, 340, 48, "ground"),
+        new Platform(110, 395, 150, 18, "scaffold"),
+        new Platform(220, 310, 140, 18, "scaffold"),
+      ];
+      this.anchor = { x: 632, y: this.height - 82, radius: 14 };
+      this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
+      this.goal = { x: 845, y: this.height - 104, width: 42, height: 56 };
+    } else {
+      // Level 2: Unstable floor tiles in the renaissance dome scaffolds
+      this.player = new Player(50, this.height - 110);
+      this.theodolite = null;
+      this.anchor = null;
+      this.laserBridge = null;
+      this.basePlatforms = [
+        new Platform(0, this.height - 48, 170, 48, "ground"),
+        new Platform(470, 360, 110, 18, "scaffold"),
+        new Platform(780, this.height - 48, 180, 48, "ground"),
+      ];
+      this.unstableTiles = [
+        new UnstableTile(210, 440, 95, 16),
+        new UnstableTile(345, 395, 95, 16),
+        new UnstableTile(625, 340, 110, 16),
+        new UnstableTile(670, 430, 90, 16),
+      ];
+      this.goal = { x: 860, y: this.height - 104, width: 42, height: 56 };
+    }
   }
 
   bindTheodoliteControls() {
@@ -604,19 +721,24 @@ class Game {
     };
 
     this.canvas.addEventListener("mousemove", (e) => {
+      if (!this.theodolite) return;
       const pos = getCanvasCoords(e);
       this.theodolite.aimAt(pos.x, pos.y);
     });
 
     this.canvas.addEventListener("click", (e) => {
+      if (!this.theodolite) return;
       const pos = getCanvasCoords(e);
       this.theodolite.aimAt(pos.x, pos.y);
       this.theodolite.toggle();
     });
 
     window.addEventListener("keydown", (e) => {
-      if (e.code === "KeyF") {
+      if (e.code === "KeyF" && this.theodolite) {
         this.theodolite.toggle();
+      }
+      if (e.code === "Enter" && this.levelComplete && this.currentLevel === 1) {
+        this.loadLevel(2);
       }
     });
   }
@@ -627,25 +749,41 @@ class Game {
 
   update(dt) {
     if (this.input.isReset()) {
-      this.player.reset();
-      this.levelComplete = false;
+      this.loadLevel(this.currentLevel);
+      return;
     }
 
-    const activePlatforms = this.bridgeSolid
-      ? [...this.basePlatforms, this.laserBridge]
-      : this.basePlatforms;
+    const solidUnstable = this.unstableTiles.filter((t) => t.isSolid());
+    const activePlatforms = [
+      ...this.basePlatforms,
+      ...solidUnstable,
+      ...(this.bridgeSolid && this.laserBridge ? [this.laserBridge] : []),
+    ];
 
+    const prevY = this.player.y;
     this.player.update(dt, this.input, activePlatforms, this.width, this.height);
-    this.theodolite.update(dt, this.input, this.basePlatforms, this.width, this.height);
 
-    // Check if theodolite laser is aligned with the receiving mosaic anchor
-    this.bridgeSolid = false;
-    if (this.theodolite.active && this.theodolite.hitPoint) {
-      const dx = this.anchor.x - this.theodolite.x;
-      const dy = this.anchor.y - this.theodolite.pivotY;
-      const targetAngle = Math.atan2(dy, dx);
-      if (Math.abs(this.theodolite.angle - targetAngle) < 0.085) {
-        this.bridgeSolid = true;
+    // If player fell off the world and respawned, reset unstable tiles too
+    if (prevY > this.height && this.player.y < this.height) {
+      this.unstableTiles.forEach((t) => t.reset());
+    }
+
+    for (const tile of this.unstableTiles) {
+      tile.update(dt, this.player);
+    }
+
+    if (this.theodolite) {
+      this.theodolite.update(dt, this.input, this.basePlatforms, this.width, this.height);
+
+      // Check if theodolite laser is aligned with the receiving mosaic anchor
+      this.bridgeSolid = false;
+      if (this.theodolite.active && this.theodolite.hitPoint && this.anchor) {
+        const dx = this.anchor.x - this.theodolite.x;
+        const dy = this.anchor.y - this.theodolite.pivotY;
+        const targetAngle = Math.atan2(dy, dx);
+        if (Math.abs(this.theodolite.angle - targetAngle) < 0.085) {
+          this.bridgeSolid = true;
+        }
       }
     }
 
@@ -662,11 +800,15 @@ class Game {
       platform.draw(this.ctx);
     }
 
-    this.drawLaserBridge(this.ctx);
-    this.drawAnchor(this.ctx);
+    for (const tile of this.unstableTiles) {
+      tile.draw(this.ctx);
+    }
+
+    if (this.laserBridge) this.drawLaserBridge(this.ctx);
+    if (this.anchor) this.drawAnchor(this.ctx);
     this.drawGoal(this.ctx);
 
-    this.theodolite.draw(this.ctx);
+    if (this.theodolite) this.theodolite.draw(this.ctx);
     this.player.draw(this.ctx);
 
     this.drawHUD(this.ctx);
@@ -729,15 +871,20 @@ class Game {
     ctx.save();
 
     // Objective indicator (top-left)
-    const objectiveText = this.levelComplete
-      ? "Objective: Level Complete!"
-      : this.bridgeSolid
-        ? "Objective: Cross the Laser Viaduct to the Fresco Altar"
-        : "Objective: Align Theodolite with the Mosaic Anchor";
+    let objectiveText;
+    if (this.levelComplete) {
+      objectiveText = `Level ${this.currentLevel} Complete!`;
+    } else if (this.currentLevel === 1) {
+      objectiveText = this.bridgeSolid
+        ? "L1: Cross the Laser Viaduct to the Fresco Altar"
+        : "L1: Align Theodolite with the Mosaic Anchor";
+    } else {
+      objectiveText = "L2: Cross the Unstable Scaffold Tiles to the Altar";
+    }
 
     ctx.fillStyle = "rgba(27, 22, 18, 0.82)";
     ctx.fillRect(14, 14, 430, 32);
-    ctx.strokeStyle = this.bridgeSolid ? "#4fffe0" : "#b8924a";
+    ctx.strokeStyle = this.bridgeSolid || this.levelComplete ? "#4fffe0" : "#b8924a";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(14, 14, 430, 32);
 
@@ -746,9 +893,12 @@ class Game {
     ctx.fillText(objectiveText, 24, 34);
 
     // Tutorial message (top-right)
-    const tutorialText = this.bridgeSolid
-      ? "Viaduct solidified! Walk or jump across the chasm."
-      : "Tip: Aim with Mouse or Q/E toward the right-side anchor.";
+    const tutorialText =
+      this.currentLevel === 1
+        ? this.bridgeSolid
+          ? "Viaduct solidified! Walk or jump across the chasm."
+          : "Tip: Aim with Mouse or Q/E toward the right-side anchor."
+        : "Warning: Cracked tiles crumble 2s after you step on them!";
     ctx.fillStyle = "rgba(27, 22, 18, 0.78)";
     ctx.fillRect(this.width - 374, 14, 360, 32);
     ctx.fillStyle = "#b9aa92";
@@ -763,15 +913,23 @@ class Game {
       ctx.fillStyle = "#b8924a";
       ctx.font = "bold 34px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText("Level Complete!", this.width / 2, this.height / 2 - 12);
+      ctx.fillText(`Level ${this.currentLevel} Complete!`, this.width / 2, this.height / 2 - 12);
 
       ctx.fillStyle = "#f2e8d5";
       ctx.font = "16px Georgia, serif";
-      ctx.fillText("You aligned the Laser Viaduct and reached the Fresco Altar.", this.width / 2, this.height / 2 + 20);
+      const subMsg =
+        this.currentLevel === 1
+          ? "You aligned the Laser Viaduct and reached the Fresco Altar."
+          : "You navigated the crumbling Renaissance dome scaffolds!";
+      ctx.fillText(subMsg, this.width / 2, this.height / 2 + 20);
 
       ctx.fillStyle = "#b9aa92";
       ctx.font = "14px system-ui, sans-serif";
-      ctx.fillText("Press R to replay", this.width / 2, this.height / 2 + 52);
+      const promptMsg =
+        this.currentLevel === 1
+          ? "Press Enter for Level 2  •  Press R to replay"
+          : "Press R to replay Level 2";
+      ctx.fillText(promptMsg, this.width / 2, this.height / 2 + 52);
     }
 
     ctx.restore();
