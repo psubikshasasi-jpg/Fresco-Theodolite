@@ -880,6 +880,7 @@ class Game {
     this.movingPlatforms = [];
     this.theodolites = [];
     this.anchors = [];
+    this.mirrors = [];
     this.successTimer = 0;
     this.successParticles = [];
     this.plasterProgress = 0;
@@ -932,6 +933,10 @@ class Game {
       this.anchors = [
         { x: 525, y: 286, radius: 13, active: false },
         { x: 840, y: 216, radius: 14, active: false },
+      ];
+      this.mirrors = [
+        { x: 380, y: 205, radius: 15, active: false },
+        { x: 700, y: 145, radius: 15, active: false },
       ];
       this.basePlatforms = [
         new Platform(0, this.height - 48, 140, 48, "ground"),
@@ -1070,21 +1075,40 @@ class Game {
     for (let i = 0; i < this.theodolites.length; i++) {
       const node = this.theodolites[i];
       const anchor = this.anchors[i];
+      const mirror = this.mirrors[i] || null;
       node.update(dt, this.input, this.basePlatforms, this.width, this.height, node === controlledNode);
 
       const prevAligned = node.aligned;
       node.aligned = false;
+
       if (node.unlocked && node.active && node.hitPoint && anchor) {
-        const dx = anchor.x - node.x;
-        const dy = anchor.y - node.pivotY;
-        const targetAngle = Math.atan2(dy, dx);
-        if (Math.abs(node.angle - targetAngle) < 0.085) {
-          node.aligned = true;
-          if (!prevAligned) {
-            node.activationEffect = 1.0;
+        if (mirror) {
+          // Angled laser path: Node -> Mirror -> Anchor
+          const dxM = mirror.x - node.x;
+          const dyM = mirror.y - node.pivotY;
+          const targetAngle = Math.atan2(dyM, dxM);
+          if (Math.abs(node.angle - targetAngle) < 0.085) {
+            node.hitPoint = { x: mirror.x, y: mirror.y };
+            mirror.active = true;
+            node.aligned = true;
+            if (!prevAligned) node.activationEffect = 1.0;
+          } else {
+            mirror.active = false;
+          }
+        } else {
+          // Direct laser path: Node -> Anchor
+          const dx = anchor.x - node.x;
+          const dy = anchor.y - node.pivotY;
+          const targetAngle = Math.atan2(dy, dx);
+          if (Math.abs(node.angle - targetAngle) < 0.085) {
+            node.aligned = true;
+            if (!prevAligned) node.activationEffect = 1.0;
           }
         }
+      } else if (mirror) {
+        mirror.active = false;
       }
+
       if (anchor) anchor.active = node.aligned;
 
       // Unlock next node in sequence when this node is aligned
@@ -1138,6 +1162,7 @@ class Game {
 
     if (this.laserBridge) this.drawLaserBridge(this.ctx);
     this.drawConnections(this.ctx);
+    this.drawMirrors(this.ctx);
     for (const anchor of this.anchors) {
       this.drawAnchor(this.ctx, anchor);
     }
@@ -1210,6 +1235,45 @@ class Game {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  drawMirrors(ctx) {
+    for (let i = 0; i < this.mirrors.length; i++) {
+      const m = this.mirrors[i];
+      const anchor = this.anchors[i];
+      ctx.save();
+
+      // Reflected laser beam from mirror to anchor when active
+      if (m.active && anchor) {
+        ctx.save();
+        ctx.shadowColor = "#4fffe0";
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = "rgba(79, 255, 224, 0.55)";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(anchor.x, anchor.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#d8fff8";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(anchor.x, anchor.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Angled brass-mosaic reflection mirror
+      ctx.translate(m.x, m.y);
+      ctx.rotate(-Math.PI / 6);
+      ctx.fillStyle = m.active ? "#7fffe8" : "#9bb8b3";
+      ctx.fillRect(-16, -4, 32, 8);
+      ctx.strokeStyle = m.active ? "#4fffe0" : "#b8924a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-16, -4, 32, 8);
+      ctx.restore();
+    }
   }
 
   drawAnchor(ctx, anchor) {
