@@ -826,6 +826,19 @@ class Game {
       return;
     }
 
+    if (this.levelComplete) {
+      this.successTimer += dt;
+      for (const p of this.successParticles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+      }
+      this.successParticles = this.successParticles.filter((p) => p.life > 0);
+      return;
+    }
+
+    if (this.failed) return;
+
     const solidUnstable = this.unstableTiles.filter((t) => t.isSolid());
     const activePlatforms = [
       ...this.basePlatforms,
@@ -833,12 +846,12 @@ class Game {
       ...(this.bridgeSolid && this.laserBridge ? [this.laserBridge] : []),
     ];
 
-    const prevY = this.player.y;
     this.player.update(dt, this.input, activePlatforms, this.width, this.height);
 
-    // If player fell off the world and respawned, reset unstable tiles too
-    if (prevY > this.height && this.player.y < this.height) {
-      this.unstableTiles.forEach((t) => t.reset());
+    // Trigger failure state if player falls into the chasm
+    if (this.player.y + this.player.height > this.height + 20) {
+      this.failed = true;
+      return;
     }
 
     for (const tile of this.unstableTiles) {
@@ -879,9 +892,24 @@ class Game {
     // Bridge solidifies only when all nodes are aligned in order
     this.bridgeSolid = this.theodolites.length > 0 && this.theodolites.every((n) => n.aligned);
 
-    // Check level completion
+    // Check level completion & trigger success animation + unlock next level
     if (!this.levelComplete && this.player.intersects(this.goal)) {
       this.levelComplete = true;
+      this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(3, this.currentLevel + 1));
+      const cx = this.goal.x + this.goal.width / 2;
+      const cy = this.goal.y + 12;
+      for (let i = 0; i < 28; i++) {
+        const angle = (Math.PI * 2 * i) / 28;
+        const speed = 70 + Math.random() * 110;
+        this.successParticles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 30,
+          life: 1.1 + Math.random() * 0.5,
+          color: i % 2 === 0 ? "#4fffe0" : "#ffd166",
+        });
+      }
     }
   }
 
@@ -907,6 +935,17 @@ class Game {
       node.draw(this.ctx);
     }
     this.player.draw(this.ctx);
+
+    // Success particles
+    for (const p of this.successParticles) {
+      this.ctx.save();
+      this.ctx.globalAlpha = Math.max(0, p.life);
+      this.ctx.fillStyle = p.color;
+      this.ctx.beginPath();
+      this.ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.restore();
+    }
 
     this.drawHUD(this.ctx);
   }
@@ -1025,6 +1064,35 @@ class Game {
     ctx.font = "12px system-ui, sans-serif";
     ctx.fillText(tutorialText, this.width - 362, 34);
 
+    // Countdown HUD for crumbling tiles
+    const crumbling = this.unstableTiles.filter((t) => t.state === "crumbling");
+    if (crumbling.length > 0 && !this.levelComplete && !this.failed) {
+      const minTime = Math.min(...crumbling.map((t) => Math.max(0, t.countdown)));
+      ctx.fillStyle = "rgba(90, 24, 18, 0.88)";
+      ctx.fillRect(14, 54, 210, 26);
+      ctx.strokeStyle = "#ff7b54";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(14, 54, 210, 26);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.fillText(`Tile Crumbling: ${minTime.toFixed(1)}s`, 24, 71);
+    }
+
+    // Failure state overlay
+    if (this.failed) {
+      ctx.fillStyle = "rgba(28, 10, 10, 0.76)";
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      ctx.fillStyle = "#ff7b54";
+      ctx.font = "bold 34px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Fell into the Chasm!", this.width / 2, this.height / 2 - 12);
+
+      ctx.fillStyle = "#f2e8d5";
+      ctx.font = "15px system-ui, sans-serif";
+      ctx.fillText(`Press R to retry Level ${this.currentLevel}`, this.width / 2, this.height / 2 + 24);
+    }
+
     // Level complete overlay
     if (this.levelComplete) {
       ctx.fillStyle = "rgba(18, 14, 11, 0.72)";
@@ -1033,22 +1101,24 @@ class Game {
       ctx.fillStyle = "#b8924a";
       ctx.font = "bold 34px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText(`Level ${this.currentLevel} Complete!`, this.width / 2, this.height / 2 - 12);
+      ctx.fillText(`Level ${this.currentLevel} Complete!`, this.width / 2, this.height / 2 - 16);
 
       ctx.fillStyle = "#f2e8d5";
       ctx.font = "16px Georgia, serif";
       const subMsg =
         this.currentLevel === 1
           ? "You aligned the Laser Viaduct and reached the Fresco Altar."
-          : "You navigated the crumbling Renaissance dome scaffolds!";
-      ctx.fillText(subMsg, this.width / 2, this.height / 2 + 20);
+          : this.currentLevel === 2
+            ? "Level 3 Unlocked! You mastered the crumbling scaffolds & nodes."
+            : "You conquered the Grand Dome Finale!";
+      ctx.fillText(subMsg, this.width / 2, this.height / 2 + 18);
 
       ctx.fillStyle = "#b9aa92";
       ctx.font = "14px system-ui, sans-serif";
       const promptMsg =
-        this.currentLevel === 1
-          ? "Press Enter for Level 2  •  Press R to replay"
-          : "Press R to replay Level 2";
+        this.currentLevel < this.unlockedLevel
+          ? `Press Enter for Level ${this.currentLevel + 1}  •  Press R to replay`
+          : `Press R to replay Level ${this.currentLevel}`;
       ctx.fillText(promptMsg, this.width / 2, this.height / 2 + 52);
     }
 
