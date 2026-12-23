@@ -923,37 +923,53 @@ class Game {
       ];
       this.laserBridge = new Platform(775, 285, 85, 14, "bridge");
       this.goal = { x: 895, y: 229, width: 42, height: 56 };
-    } else {
-      // Level 3: Unlocked Grand Dome Finale
-      this.player = new Player(45, this.height - 110);
+    } else if (levelNum === 3) {
+      // Level 3: Final Architectural Challenge — 3 ordered nodes, mirrors, moving platforms, crumbling tiles, faster plaster
+      this.plasterDuration = 26;
+      this.player = new Player(40, this.height - 110);
       this.theodolites = [
-        new Theodolite(260, 420, 1, true),
-        new Theodolite(560, 320, 2, false),
+        new Theodolite(235, 420, 1, true),
+        new Theodolite(495, 320, 2, false),
+        new Theodolite(700, 240, 3, false),
       ];
       this.anchors = [
-        { x: 525, y: 286, radius: 13, active: false },
-        { x: 840, y: 216, radius: 14, active: false },
+        { x: 465, y: 286, radius: 13, active: false },
+        { x: 665, y: 206, radius: 13, active: false },
+        { x: 865, y: 176, radius: 14, active: false },
       ];
       this.mirrors = [
-        { x: 380, y: 205, radius: 15, active: false },
-        { x: 700, y: 145, radius: 15, active: false },
+        { x: 345, y: 195, radius: 15, active: false },
+        { x: 585, y: 135, radius: 15, active: false },
+        { x: 785, y: 105, radius: 15, active: false },
       ];
       this.basePlatforms = [
-        new Platform(0, this.height - 48, 140, 48, "ground"),
-        new Platform(210, 420, 110, 18, "scaffold"),
-        new Platform(510, 320, 110, 18, "scaffold"),
-        new Platform(825, 250, 120, 18, "scaffold"),
+        new Platform(0, this.height - 48, 125, 48, "ground"),
+        new Platform(190, 420, 95, 18, "scaffold"),
+        new Platform(450, 320, 95, 18, "scaffold"),
+        new Platform(650, 240, 95, 18, "scaffold"),
+        new Platform(850, 210, 110, 18, "scaffold"),
       ];
       this.unstableTiles = [
-        new UnstableTile(370, 370, 90, 16),
-        new UnstableTile(675, 285, 90, 16),
+        new UnstableTile(335, 370, 80, 16),
+        new UnstableTile(565, 280, 70, 16),
       ];
       this.movingPlatforms = [
-        new MovingPlatform(125, 455, 85, 16, 185, 455, 1.4), // Horizontal shuttle
-        new MovingPlatform(455, 365, 85, 16, 455, 310, 1.3), // Vertical lift
+        new MovingPlatform(115, 455, 70, 16, 165, 455, 1.5),
+        new MovingPlatform(415, 365, 70, 16, 415, 315, 1.4),
       ];
-      this.laserBridge = new Platform(620, 250, 205, 14, "bridge");
-      this.goal = { x: 875, y: 194, width: 42, height: 56 };
+      this.laserBridge = new Platform(745, 210, 105, 14, "bridge");
+      this.goal = { x: 895, y: 154, width: 42, height: 56 };
+    } else {
+      // Level 4: Unlocked Grand Dome Sanctuary
+      this.player = new Player(45, this.height - 110);
+      this.theodolites = [new Theodolite(300, this.height - 48, 1, true)];
+      this.anchors = [{ x: 640, y: this.height - 82, radius: 14, active: false }];
+      this.basePlatforms = [
+        new Platform(0, this.height - 48, 340, 48, "ground"),
+        new Platform(620, this.height - 48, 340, 48, "ground"),
+      ];
+      this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
+      this.goal = { x: 855, y: this.height - 104, width: 42, height: 56 };
     }
   }
 
@@ -1127,7 +1143,7 @@ class Game {
     // Check level completion & trigger success animation + unlock next level
     if (!this.levelComplete && this.player.intersects(this.goal)) {
       this.levelComplete = true;
-      this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(3, this.currentLevel + 1));
+      this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(4, this.currentLevel + 1));
       const cx = this.goal.x + this.goal.width / 2;
       const cy = this.goal.y + 12;
       for (let i = 0; i < 28; i++) {
@@ -1432,7 +1448,9 @@ class Game {
           ? "You aligned the Laser Viaduct and reached the Fresco Altar."
           : this.currentLevel === 2
             ? "Level 3 Unlocked! You mastered the crumbling scaffolds & nodes."
-            : "You conquered the Grand Dome Finale!";
+            : this.currentLevel === 3
+              ? "Level 4 Unlocked! You conquered the Grand Architectural Challenge!"
+              : "You completed the Grand Dome Sanctuary!";
       ctx.fillText(subMsg, this.width / 2, this.height / 2 + 18);
 
       ctx.fillStyle = "#b9aa92";
