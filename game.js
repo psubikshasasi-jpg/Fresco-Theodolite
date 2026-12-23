@@ -381,7 +381,7 @@ class Theodolite {
     this.pivotY = y - 34;
     this.angle = -Math.PI / 5; // Default upward-right sight angle
     this.minAngle = -Math.PI + 0.12;
-    this.maxAngle = -0.05;
+    this.maxAngle = 0.22;
     this.rotateSpeed = 1.6;
     this.active = true;
     this.targetPlatform = null;
@@ -393,8 +393,8 @@ class Theodolite {
     const dx = targetX - this.x;
     const dy = targetY - this.pivotY;
     let angle = Math.atan2(dy, dx);
-    // Clamp to upper hemisphere so it aims at platforms above/around
-    if (angle > 0) {
+    // Allow aiming slightly downward/horizontally across the chasm as well as upward
+    if (angle > 0.25) {
       angle = dx >= 0 ? this.maxAngle : this.minAngle;
     }
     this.angle = Math.max(this.minAngle, Math.min(this.maxAngle, angle));
@@ -566,19 +566,28 @@ class Game {
 
     this.input = new InputHandler();
     this.background = new BackgroundRenderer(this.width, this.height);
-    this.player = new Player(80, this.height - 110);
-    this.theodolite = new Theodolite(480, this.height - 48);
+    this.player = new Player(60, this.height - 110);
+    this.theodolite = new Theodolite(295, this.height - 48);
 
-    this.platforms = [
-      // Ground floor
-      new Platform(0, this.height - 48, this.width, 48, "ground"),
+    this.basePlatforms = [
+      // Left and right stone ledges separated by a chasm (340..620)
+      new Platform(0, this.height - 48, 340, 48, "ground"),
+      new Platform(620, this.height - 48, 340, 48, "ground"),
       // Elevated wooden scaffold platforms
-      new Platform(170, 405, 160, 18, "scaffold"),
-      new Platform(390, 335, 170, 18, "scaffold"),
-      new Platform(620, 270, 160, 18, "scaffold"),
-      new Platform(350, 200, 190, 18, "scaffold"),
-      new Platform(120, 145, 150, 18, "scaffold"),
+      new Platform(110, 395, 150, 18, "scaffold"),
+      new Platform(220, 310, 140, 18, "scaffold"),
     ];
+
+    // Receiving mosaic anchor on the far side of the chasm
+    this.anchor = { x: 632, y: this.height - 82, radius: 14 };
+
+    // Solid laser viaduct platform across the chasm
+    this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
+    this.bridgeSolid = false;
+
+    // Fresco Altar goal on the right ledge
+    this.goal = { x: 845, y: this.height - 104, width: 42, height: 56 };
+    this.levelComplete = false;
 
     this.lastTime = 0;
     this.loop = this.loop.bind(this);
@@ -619,20 +628,153 @@ class Game {
   update(dt) {
     if (this.input.isReset()) {
       this.player.reset();
+      this.levelComplete = false;
     }
-    this.player.update(dt, this.input, this.platforms, this.width, this.height);
-    this.theodolite.update(dt, this.input, this.platforms, this.width, this.height);
+
+    const activePlatforms = this.bridgeSolid
+      ? [...this.basePlatforms, this.laserBridge]
+      : this.basePlatforms;
+
+    this.player.update(dt, this.input, activePlatforms, this.width, this.height);
+    this.theodolite.update(dt, this.input, this.basePlatforms, this.width, this.height);
+
+    // Check if theodolite laser is aligned with the receiving mosaic anchor
+    this.bridgeSolid = false;
+    if (this.theodolite.active && this.theodolite.hitPoint) {
+      const dx = this.anchor.x - this.theodolite.x;
+      const dy = this.anchor.y - this.theodolite.pivotY;
+      const targetAngle = Math.atan2(dy, dx);
+      if (Math.abs(this.theodolite.angle - targetAngle) < 0.085) {
+        this.bridgeSolid = true;
+      }
+    }
+
+    // Check level completion
+    if (!this.levelComplete && this.player.intersects(this.goal)) {
+      this.levelComplete = true;
+    }
   }
 
   render() {
     this.background.draw(this.ctx);
 
-    for (const platform of this.platforms) {
+    for (const platform of this.basePlatforms) {
       platform.draw(this.ctx);
     }
 
+    this.drawLaserBridge(this.ctx);
+    this.drawAnchor(this.ctx);
+    this.drawGoal(this.ctx);
+
     this.theodolite.draw(this.ctx);
     this.player.draw(this.ctx);
+
+    this.drawHUD(this.ctx);
+  }
+
+  drawAnchor(ctx) {
+    ctx.save();
+    // Stone pedestal
+    ctx.fillStyle = "#5c4f42";
+    ctx.fillRect(this.anchor.x - 10, this.anchor.y + 10, 20, 24);
+
+    // Mosaic receiving ring
+    ctx.beginPath();
+    ctx.arc(this.anchor.x, this.anchor.y, this.anchor.radius, 0, Math.PI * 2);
+    ctx.fillStyle = this.bridgeSolid ? "#4fffe0" : "#3a3028";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = this.bridgeSolid ? "#d8fff8" : "#b8924a";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawLaserBridge(ctx) {
+    const b = this.laserBridge;
+    ctx.save();
+    if (this.bridgeSolid) {
+      ctx.shadowColor = "#4fffe0";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(79, 255, 224, 0.75)";
+      ctx.fillRect(b.x, b.y, b.width, b.height);
+
+      ctx.fillStyle = "#e6fffb";
+      ctx.fillRect(b.x, b.y + 2, b.width, 4);
+    } else {
+      // Faint dotted guide showing where the viaduct will form
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = "rgba(79, 255, 224, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.width, b.height);
+    }
+    ctx.restore();
+  }
+
+  drawGoal(ctx) {
+    const g = this.goal;
+    ctx.save();
+    // Fresco Altar
+    ctx.fillStyle = "#d9cbb5";
+    ctx.fillRect(g.x, g.y + 16, g.width, g.height - 16);
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(g.x - 4, g.y + 12, g.width + 8, 6);
+
+    // Glowing fresco tablet
+    ctx.fillStyle = this.levelComplete ? "#4fffe0" : "#e8c878";
+    ctx.fillRect(g.x + 10, g.y, g.width - 20, 14);
+    ctx.restore();
+  }
+
+  drawHUD(ctx) {
+    ctx.save();
+
+    // Objective indicator (top-left)
+    const objectiveText = this.levelComplete
+      ? "Objective: Level Complete!"
+      : this.bridgeSolid
+        ? "Objective: Cross the Laser Viaduct to the Fresco Altar"
+        : "Objective: Align Theodolite with the Mosaic Anchor";
+
+    ctx.fillStyle = "rgba(27, 22, 18, 0.82)";
+    ctx.fillRect(14, 14, 430, 32);
+    ctx.strokeStyle = this.bridgeSolid ? "#4fffe0" : "#b8924a";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(14, 14, 430, 32);
+
+    ctx.fillStyle = "#f2e8d5";
+    ctx.font = "bold 13px Georgia, serif";
+    ctx.fillText(objectiveText, 24, 34);
+
+    // Tutorial message (top-right)
+    const tutorialText = this.bridgeSolid
+      ? "Viaduct solidified! Walk or jump across the chasm."
+      : "Tip: Aim with Mouse or Q/E toward the right-side anchor.";
+    ctx.fillStyle = "rgba(27, 22, 18, 0.78)";
+    ctx.fillRect(this.width - 374, 14, 360, 32);
+    ctx.fillStyle = "#b9aa92";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText(tutorialText, this.width - 362, 34);
+
+    // Level complete overlay
+    if (this.levelComplete) {
+      ctx.fillStyle = "rgba(18, 14, 11, 0.72)";
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      ctx.fillStyle = "#b8924a";
+      ctx.font = "bold 34px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Level Complete!", this.width / 2, this.height / 2 - 12);
+
+      ctx.fillStyle = "#f2e8d5";
+      ctx.font = "16px Georgia, serif";
+      ctx.fillText("You aligned the Laser Viaduct and reached the Fresco Altar.", this.width / 2, this.height / 2 + 20);
+
+      ctx.fillStyle = "#b9aa92";
+      ctx.font = "14px system-ui, sans-serif";
+      ctx.fillText("Press R to replay", this.width / 2, this.height / 2 + 52);
+    }
+
+    ctx.restore();
   }
 
   loop(timestamp) {
