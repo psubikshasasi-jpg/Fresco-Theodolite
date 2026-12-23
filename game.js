@@ -690,6 +690,7 @@ class Game {
     this.input = new InputHandler();
     this.background = new BackgroundRenderer(this.width, this.height);
     this.currentLevel = 1;
+    this.unlockedLevel = 1;
     this.loadLevel(1);
 
     this.lastTime = 0;
@@ -700,10 +701,13 @@ class Game {
   loadLevel(levelNum) {
     this.currentLevel = levelNum;
     this.levelComplete = false;
+    this.failed = false;
     this.bridgeSolid = false;
     this.unstableTiles = [];
     this.theodolites = [];
     this.anchors = [];
+    this.successTimer = 0;
+    this.successParticles = [];
 
     if (levelNum === 1) {
       this.player = new Player(60, this.height - 110);
@@ -717,7 +721,7 @@ class Game {
       ];
       this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
       this.goal = { x: 845, y: this.height - 104, width: 42, height: 56 };
-    } else {
+    } else if (levelNum === 2) {
       // Level 2: Multi-height scaffolds, unstable tiles, and 2 ordered Theodolite nodes
       this.player = new Player(45, this.height - 110);
       this.theodolites = [
@@ -742,6 +746,29 @@ class Game {
       ];
       this.laserBridge = new Platform(775, 285, 85, 14, "bridge");
       this.goal = { x: 895, y: 229, width: 42, height: 56 };
+    } else {
+      // Level 3: Unlocked Grand Dome Finale
+      this.player = new Player(45, this.height - 110);
+      this.theodolites = [
+        new Theodolite(260, 420, 1, true),
+        new Theodolite(560, 320, 2, false),
+      ];
+      this.anchors = [
+        { x: 525, y: 286, radius: 13, active: false },
+        { x: 840, y: 216, radius: 14, active: false },
+      ];
+      this.basePlatforms = [
+        new Platform(0, this.height - 48, 140, 48, "ground"),
+        new Platform(210, 420, 110, 18, "scaffold"),
+        new Platform(510, 320, 110, 18, "scaffold"),
+        new Platform(825, 250, 120, 18, "scaffold"),
+      ];
+      this.unstableTiles = [
+        new UnstableTile(370, 370, 90, 16),
+        new UnstableTile(675, 285, 90, 16),
+      ];
+      this.laserBridge = new Platform(620, 250, 205, 14, "bridge");
+      this.goal = { x: 875, y: 194, width: 42, height: 56 };
     }
   }
 
@@ -783,8 +810,8 @@ class Game {
         const node = this.getActiveControlledNode();
         if (node) node.toggle();
       }
-      if (e.code === "Enter" && this.levelComplete && this.currentLevel === 1) {
-        this.loadLevel(2);
+      if (e.code === "Enter" && this.levelComplete && this.currentLevel < this.unlockedLevel) {
+        this.loadLevel(this.currentLevel + 1);
       }
     });
   }
