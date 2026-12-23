@@ -702,12 +702,15 @@ class Game {
     this.currentLevel = levelNum;
     this.levelComplete = false;
     this.failed = false;
+    this.failReason = "Fell into the Chasm!";
     this.bridgeSolid = false;
     this.unstableTiles = [];
     this.theodolites = [];
     this.anchors = [];
     this.successTimer = 0;
     this.successParticles = [];
+    this.plasterProgress = 0;
+    this.plasterDuration = 35; // Seconds before lime plaster dries in Level 3
 
     if (levelNum === 1) {
       this.player = new Player(60, this.height - 110);
@@ -850,8 +853,19 @@ class Game {
 
     // Trigger failure state if player falls into the chasm
     if (this.player.y + this.player.height > this.height + 20) {
+      this.failReason = "Fell into the Chasm!";
       this.failed = true;
       return;
+    }
+
+    // Active drying lime plaster system in Level 3
+    if (this.currentLevel === 3) {
+      this.plasterProgress = Math.min(1, this.plasterProgress + dt / this.plasterDuration);
+      if (this.plasterProgress >= 1) {
+        this.failReason = "The Lime Plaster Dried!";
+        this.failed = true;
+        return;
+      }
     }
 
     for (const tile of this.unstableTiles) {
@@ -936,6 +950,10 @@ class Game {
     }
     this.player.draw(this.ctx);
 
+    if (this.currentLevel === 3) {
+      this.drawPlasterSpread(this.ctx);
+    }
+
     // Success particles
     for (const p of this.successParticles) {
       this.ctx.save();
@@ -948,6 +966,29 @@ class Game {
     }
 
     this.drawHUD(this.ctx);
+  }
+
+  drawPlasterSpread(ctx) {
+    if (this.plasterProgress <= 0) return;
+    ctx.save();
+    const spreadWidth = this.width * this.plasterProgress;
+
+    // Spreading lime plaster wash across the stage
+    const grad = ctx.createLinearGradient(0, 0, spreadWidth, 0);
+    grad.addColorStop(0, "rgba(242, 232, 213, 0.24)");
+    grad.addColorStop(0.85, "rgba(232, 218, 192, 0.16)");
+    grad.addColorStop(1, "rgba(255, 248, 230, 0.35)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, spreadWidth, this.height);
+
+    // Wet plaster leading edge
+    ctx.strokeStyle = "rgba(255, 248, 225, 0.65)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(spreadWidth, 0);
+    ctx.lineTo(spreadWidth, this.height);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawConnections(ctx) {
@@ -1078,6 +1119,25 @@ class Game {
       ctx.fillText(`Tile Crumbling: ${minTime.toFixed(1)}s`, 24, 71);
     }
 
+    // Level 3: Lime Plaster Drying Meter
+    if (this.currentLevel === 3 && !this.levelComplete && !this.failed) {
+      const pct = Math.round(this.plasterProgress * 100);
+      ctx.fillStyle = "rgba(27, 22, 18, 0.85)";
+      ctx.fillRect(this.width - 234, 54, 220, 28);
+      ctx.strokeStyle = pct > 75 ? "#ff7b54" : "#e8dcc4";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(this.width - 234, 54, 220, 28);
+
+      ctx.fillStyle = "#f2e8d5";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText(`Lime Plaster: ${pct}%`, this.width - 224, 68);
+
+      ctx.fillStyle = "#3a3028";
+      ctx.fillRect(this.width - 224, 72, 200, 5);
+      ctx.fillStyle = pct > 75 ? "#ff7b54" : "#e8dcc4";
+      ctx.fillRect(this.width - 224, 72, 200 * this.plasterProgress, 5);
+    }
+
     // Failure state overlay
     if (this.failed) {
       ctx.fillStyle = "rgba(28, 10, 10, 0.76)";
@@ -1086,7 +1146,7 @@ class Game {
       ctx.fillStyle = "#ff7b54";
       ctx.font = "bold 34px Georgia, serif";
       ctx.textAlign = "center";
-      ctx.fillText("Fell into the Chasm!", this.width / 2, this.height / 2 - 12);
+      ctx.fillText(this.failReason, this.width / 2, this.height / 2 - 12);
 
       ctx.fillStyle = "#f2e8d5";
       ctx.font = "15px system-ui, sans-serif";
