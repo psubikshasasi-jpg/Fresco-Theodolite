@@ -177,9 +177,12 @@ class Player {
     this.width = 28;
     this.height = 44;
 
-    this.moveSpeed = 270;
-    this.jumpForce = -520;
-    this.gravity = 1350;
+    this.maxSpeed = 280;
+    this.accel = 2200;
+    this.friction = 2000;
+    this.jumpForce = -540;
+    this.gravity = 1400;
+    this.maxFallSpeed = 850;
 
     this.reset();
   }
@@ -191,53 +194,74 @@ class Player {
     this.vy = 0;
     this.onGround = false;
     this.facing = 1; // 1 = right, -1 = left
+    this.animTime = 0;
+    this.state = "idle"; // "idle" | "run" | "jump" | "fall"
+    this.squashX = 1;
+    this.squashY = 1;
   }
 
   update(dt, input, platforms, worldWidth, worldHeight) {
-    // Horizontal movement
-    if (input.isLeft()) {
-      this.vx = -this.moveSpeed;
-      this.facing = -1;
-    } else if (input.isRight()) {
-      this.vx = this.moveSpeed;
-      this.facing = 1;
+    const wasOnGround = this.onGround;
+
+    // Smooth horizontal acceleration & deceleration
+    const moveDir = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
+    if (moveDir !== 0) {
+      this.facing = moveDir;
+      this.vx += moveDir * this.accel * dt;
+      if (Math.abs(this.vx) > this.maxSpeed) {
+        this.vx = moveDir * this.maxSpeed;
+      }
     } else {
-      this.vx = 0;
+      const decel = this.friction * dt;
+      if (Math.abs(this.vx) <= decel) {
+        this.vx = 0;
+      } else {
+        this.vx -= Math.sign(this.vx) * decel;
+      }
     }
 
-    // Jump
+    // Jump (Space, W, or ArrowUp)
     if (input.isJump() && this.onGround) {
       this.vy = this.jumpForce;
       this.onGround = false;
+      this.squashX = 0.85;
+      this.squashY = 1.15;
     }
 
-    // Apply gravity
-    this.vy += this.gravity * dt;
+    // Apply gravity with terminal velocity
+    this.vy = Math.min(this.vy + this.gravity * dt, this.maxFallSpeed);
 
-    // Move horizontally & clamp to world bounds
+    // Move horizontally & resolve collisions
     this.x += this.vx * dt;
-    if (this.x < 0) this.x = 0;
-    if (this.x + this.width > worldWidth) this.x = worldWidth - this.width;
+    if (this.x < 0) {
+      this.x = 0;
+      this.vx = 0;
+    }
+    if (this.x + this.width > worldWidth) {
+      this.x = worldWidth - this.width;
+      this.vx = 0;
+    }
 
-    // Horizontal platform collision
     for (const p of platforms) {
       if (this.intersects(p)) {
         if (this.vx > 0) {
           this.x = p.x - this.width;
+          this.vx = 0;
         } else if (this.vx < 0) {
           this.x = p.x + p.width;
+          this.vx = 0;
         }
       }
     }
 
-    // Move vertically
+    // Move vertically & resolve collisions
+    const prevBottom = this.y + this.height;
     this.y += this.vy * dt;
     this.onGround = false;
 
-    // Vertical platform collision
     for (const p of platforms) {
       if (this.intersects(p)) {
-        if (this.vy > 0) {
+        if (this.vy > 0 && prevBottom <= p.y + 12) {
           this.y = p.y - this.height;
           this.vy = 0;
           this.onGround = true;
@@ -246,6 +270,27 @@ class Player {
           this.vy = 0;
         }
       }
+    }
+
+    // Landing squash effect
+    if (!wasOnGround && this.onGround) {
+      this.squashX = 1.16;
+      this.squashY = 0.86;
+    }
+
+    // Smoothly recover squash/stretch toward 1.0
+    const recover = Math.min(1, dt * 12);
+    this.squashX += (1 - this.squashX) * recover;
+    this.squashY += (1 - this.squashY) * recover;
+
+    // Update animation state & timer
+    this.animTime += dt;
+    if (!this.onGround) {
+      this.state = this.vy < 0 ? "jump" : "fall";
+    } else if (Math.abs(this.vx) > 15) {
+      this.state = "run";
+    } else {
+      this.state = "idle";
     }
 
     // Respawn if fallen below world
@@ -266,36 +311,56 @@ class Player {
   draw(ctx) {
     ctx.save();
 
-    // Boots
+    // Anchor squash/stretch at the player's feet
+    const footX = this.x + this.width / 2;
+    const footY = this.y + this.height;
+    ctx.translate(footX, footY);
+    ctx.scale(this.squashX, this.squashY);
+    ctx.translate(-footX, -footY);
+
+    const isRunning = this.state === "run";
+    const isAirborne = this.state === "jump" || this.state === "fall";
+    const runCycle = isRunning ? Math.sin(this.animTime * 14) : 0;
+    const idleBob = this.state === "idle" ? Math.sin(this.animTime * 3) * 1.2 : 0;
+    const runBob = isRunning ? Math.abs(Math.cos(this.animTime * 14)) * -2 : 0;
+    const bodyY = this.y + idleBob + runBob;
+
+    // Boots (animated stride when running, tucked when jumping)
     ctx.fillStyle = "#2b1d14";
-    ctx.fillRect(this.x + 4, this.y + this.height - 8, 8, 8);
-    ctx.fillRect(this.x + this.width - 12, this.y + this.height - 8, 8, 8);
+    const leftLegOffset = isAirborne ? -3 : runCycle * 5;
+    const rightLegOffset = isAirborne ? 3 : -runCycle * 5;
+    const leftLegLift = isAirborne ? -3 : Math.max(0, -runCycle) * 3;
+    const rightLegLift = isAirborne ? -1 : Math.max(0, runCycle) * 3;
+
+    ctx.fillRect(this.x + 4 + leftLegOffset, this.y + this.height - 8 - leftLegLift, 8, 8);
+    ctx.fillRect(this.x + this.width - 12 + rightLegOffset, this.y + this.height - 8 - rightLegLift, 8, 8);
 
     // Renaissance tunic
     ctx.fillStyle = "#9e3b33";
-    ctx.fillRect(this.x + 3, this.y + 16, this.width - 6, 20);
+    ctx.fillRect(this.x + 3, bodyY + 16, this.width - 6, 20);
 
     // Leather belt
     ctx.fillStyle = "#3c2818";
-    ctx.fillRect(this.x + 3, this.y + 28, this.width - 6, 4);
+    ctx.fillRect(this.x + 3, bodyY + 28, this.width - 6, 4);
 
     // Head
     ctx.fillStyle = "#e6c29f";
-    ctx.fillRect(this.x + 6, this.y + 4, this.width - 12, 12);
+    ctx.fillRect(this.x + 6, bodyY + 4, this.width - 12, 12);
 
     // Artisan cap
     ctx.fillStyle = "#c79a4b";
-    ctx.fillRect(this.x + 4, this.y, this.width - 8, 6);
+    ctx.fillRect(this.x + 4, bodyY, this.width - 8, 6);
 
     // Eye (indicates facing direction)
     ctx.fillStyle = "#1b1612";
     const eyeX = this.facing === 1 ? this.x + 17 : this.x + 8;
-    ctx.fillRect(eyeX, this.y + 8, 3, 3);
+    ctx.fillRect(eyeX, bodyY + 8, 3, 3);
 
-    // Brass theodolite / sighting scope held at side
+    // Brass theodolite / sighting scope held at side (subtle arm swing)
     ctx.fillStyle = "#d4af37";
     const scopeX = this.facing === 1 ? this.x + this.width - 2 : this.x - 8;
-    ctx.fillRect(scopeX, this.y + 20, 10, 4);
+    const scopeSwing = isRunning ? runCycle * 2 : 0;
+    ctx.fillRect(scopeX, bodyY + 20 + scopeSwing, 10, 4);
 
     ctx.restore();
   }
