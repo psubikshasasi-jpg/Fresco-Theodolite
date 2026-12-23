@@ -34,6 +34,14 @@ class InputHandler {
   isReset() {
     return this.keys.has("KeyR");
   }
+
+  isAimUp() {
+    return this.keys.has("KeyQ");
+  }
+
+  isAimDown() {
+    return this.keys.has("KeyE");
+  }
 }
 
 class BackgroundRenderer {
@@ -366,6 +374,189 @@ class Player {
   }
 }
 
+class Theodolite {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.pivotY = y - 34;
+    this.angle = -Math.PI / 5; // Default upward-right sight angle
+    this.minAngle = -Math.PI + 0.12;
+    this.maxAngle = -0.05;
+    this.rotateSpeed = 1.6;
+    this.active = true;
+    this.targetPlatform = null;
+    this.hitPoint = null;
+    this.pulseTime = 0;
+  }
+
+  aimAt(targetX, targetY) {
+    const dx = targetX - this.x;
+    const dy = targetY - this.pivotY;
+    let angle = Math.atan2(dy, dx);
+    // Clamp to upper hemisphere so it aims at platforms above/around
+    if (angle > 0) {
+      angle = dx >= 0 ? this.maxAngle : this.minAngle;
+    }
+    this.angle = Math.max(this.minAngle, Math.min(this.maxAngle, angle));
+  }
+
+  toggle() {
+    this.active = !this.active;
+  }
+
+  update(dt, input, platforms, worldWidth, worldHeight) {
+    this.pulseTime += dt;
+
+    if (input.isAimUp()) {
+      this.angle = Math.max(this.minAngle, this.angle - this.rotateSpeed * dt);
+    }
+    if (input.isAimDown()) {
+      this.angle = Math.min(this.maxAngle, this.angle + this.rotateSpeed * dt);
+    }
+
+    if (!this.active) {
+      this.targetPlatform = null;
+      this.hitPoint = null;
+      return;
+    }
+
+    // Raycast from lens tip to find targeted platform or world boundary
+    const lensDist = 18;
+    const startX = this.x + Math.cos(this.angle) * lensDist;
+    const startY = this.pivotY + Math.sin(this.angle) * lensDist;
+    const dirX = Math.cos(this.angle);
+    const dirY = Math.sin(this.angle);
+
+    let closestT = 1400;
+    let hitPlatform = null;
+
+    for (const p of platforms) {
+      const t = this.rayIntersectRect(startX, startY, dirX, dirY, p);
+      if (t !== null && t < closestT) {
+        closestT = t;
+        hitPlatform = p;
+      }
+    }
+
+    // Clamp to canvas bounds if no platform hit
+    if (!hitPlatform) {
+      const boundT = this.rayToBounds(startX, startY, dirX, dirY, worldWidth, worldHeight);
+      if (boundT < closestT) closestT = boundT;
+    }
+
+    this.targetPlatform = hitPlatform;
+    this.hitPoint = {
+      x: startX + dirX * closestT,
+      y: startY + dirY * closestT,
+    };
+  }
+
+  rayIntersectRect(ox, oy, dx, dy, rect) {
+    const invX = dx !== 0 ? 1 / dx : 1e9;
+    const invY = dy !== 0 ? 1 / dy : 1e9;
+
+    const t1 = (rect.x - ox) * invX;
+    const t2 = (rect.x + rect.width - ox) * invX;
+    const t3 = (rect.y - oy) * invY;
+    const t4 = (rect.y + rect.height - oy) * invY;
+
+    const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+    const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+
+    if (tmax < 0 || tmin > tmax) return null;
+    return tmin >= 0 ? tmin : tmax;
+  }
+
+  rayToBounds(ox, oy, dx, dy, w, h) {
+    let t = 1400;
+    if (dx > 0) t = Math.min(t, (w - ox) / dx);
+    if (dx < 0) t = Math.min(t, (0 - ox) / dx);
+    if (dy > 0) t = Math.min(t, (h - oy) / dy);
+    if (dy < 0) t = Math.min(t, (0 - oy) / dy);
+    return Math.max(0, t);
+  }
+
+  draw(ctx) {
+    ctx.save();
+
+    // Highlight targeted platform
+    if (this.active && this.targetPlatform) {
+      const p = this.targetPlatform;
+      const glowAlpha = 0.35 + Math.sin(this.pulseTime * 5) * 0.15;
+      ctx.strokeStyle = `rgba(110, 235, 200, ${glowAlpha})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(p.x - 1, p.y - 1, p.width + 2, p.height + 2);
+    }
+
+    // Wooden tripod legs
+    ctx.strokeStyle = "#5c3b20";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.pivotY + 6);
+    ctx.lineTo(this.x - 14, this.y);
+    ctx.moveTo(this.x, this.pivotY + 6);
+    ctx.lineTo(this.x + 14, this.y);
+    ctx.moveTo(this.x, this.pivotY + 6);
+    ctx.lineTo(this.x, this.y);
+    ctx.stroke();
+
+    // Plaster-mosaic base plate
+    ctx.fillStyle = "#d9cbb5";
+    ctx.fillRect(this.x - 10, this.pivotY + 2, 20, 6);
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(this.x - 8, this.pivotY + 3, 16, 2);
+
+    // Glowing laser aiming line
+    if (this.active && this.hitPoint) {
+      const lensDist = 18;
+      const startX = this.x + Math.cos(this.angle) * lensDist;
+      const startY = this.pivotY + Math.sin(this.angle) * lensDist;
+
+      // Outer glow
+      ctx.save();
+      ctx.shadowColor = "#4fffe0";
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = "rgba(79, 255, 224, 0.45)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(this.hitPoint.x, this.hitPoint.y);
+      ctx.stroke();
+
+      // Bright core beam
+      ctx.strokeStyle = "#d8fff8";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(this.hitPoint.x, this.hitPoint.y);
+      ctx.stroke();
+
+      // Target reticle at hit point
+      const r = 5 + Math.sin(this.pulseTime * 6) * 1.5;
+      ctx.fillStyle = "#4fffe0";
+      ctx.beginPath();
+      ctx.arc(this.hitPoint.x, this.hitPoint.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Rotating brass optical tube
+    ctx.translate(this.x, this.pivotY);
+    ctx.rotate(this.angle);
+
+    ctx.fillStyle = "#c79a4b";
+    ctx.fillRect(-10, -5, 26, 10);
+    ctx.fillStyle = "#e8c878";
+    ctx.fillRect(-6, -3, 18, 3);
+
+    // Glass lens
+    ctx.fillStyle = this.active ? "#7fffe8" : "#4a5d5a";
+    ctx.fillRect(15, -4, 4, 8);
+
+    ctx.restore();
+  }
+}
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -376,6 +567,7 @@ class Game {
     this.input = new InputHandler();
     this.background = new BackgroundRenderer(this.width, this.height);
     this.player = new Player(80, this.height - 110);
+    this.theodolite = new Theodolite(480, this.height - 48);
 
     this.platforms = [
       // Ground floor
@@ -390,6 +582,34 @@ class Game {
 
     this.lastTime = 0;
     this.loop = this.loop.bind(this);
+    this.bindTheodoliteControls();
+  }
+
+  bindTheodoliteControls() {
+    const getCanvasCoords = (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * this.width,
+        y: ((e.clientY - rect.top) / rect.height) * this.height,
+      };
+    };
+
+    this.canvas.addEventListener("mousemove", (e) => {
+      const pos = getCanvasCoords(e);
+      this.theodolite.aimAt(pos.x, pos.y);
+    });
+
+    this.canvas.addEventListener("click", (e) => {
+      const pos = getCanvasCoords(e);
+      this.theodolite.aimAt(pos.x, pos.y);
+      this.theodolite.toggle();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyF") {
+        this.theodolite.toggle();
+      }
+    });
   }
 
   start() {
@@ -401,6 +621,7 @@ class Game {
       this.player.reset();
     }
     this.player.update(dt, this.input, this.platforms, this.width, this.height);
+    this.theodolite.update(dt, this.input, this.platforms, this.width, this.height);
   }
 
   render() {
@@ -410,6 +631,7 @@ class Game {
       platform.draw(this.ctx);
     }
 
+    this.theodolite.draw(this.ctx);
     this.player.draw(this.ctx);
   }
 
