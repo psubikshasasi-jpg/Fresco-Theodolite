@@ -130,6 +130,54 @@ class BackgroundRenderer {
   }
 }
 
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+    ctx.restore();
+  }
+}
+
 class MovingPlatform extends Platform {
   constructor(x, y, width, height, endX, endY, speed = 1.2) {
     super(x, y, width, height, "moving");
@@ -169,6 +217,54 @@ class MovingPlatform extends Platform {
     ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
     ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+}
+
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
     ctx.restore();
   }
 }
@@ -319,6 +415,54 @@ class UnstableTile extends Platform {
   }
 }
 
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+    ctx.restore();
+  }
+}
+
 class MovingPlatform extends Platform {
   constructor(x, y, width, height, endX, endY, speed = 1.2) {
     super(x, y, width, height, "moving");
@@ -358,6 +502,54 @@ class MovingPlatform extends Platform {
     ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
     ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+}
+
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
     ctx.restore();
   }
 }
@@ -558,6 +750,54 @@ class Player {
   }
 }
 
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+    ctx.restore();
+  }
+}
+
 class MovingPlatform extends Platform {
   constructor(x, y, width, height, endX, endY, speed = 1.2) {
     super(x, y, width, height, "moving");
@@ -597,6 +837,54 @@ class MovingPlatform extends Platform {
     ctx.arc(this.x + 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
     ctx.arc(this.x + this.width - 8, this.y + this.height / 2, 4, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+}
+
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
     ctx.restore();
   }
 }
@@ -809,6 +1097,54 @@ class Theodolite {
   }
 }
 
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+    ctx.restore();
+  }
+}
+
 class MovingPlatform extends Platform {
   constructor(x, y, width, height, endX, endY, speed = 1.2) {
     super(x, y, width, height, "moving");
@@ -852,6 +1188,54 @@ class MovingPlatform extends Platform {
   }
 }
 
+class RotatingPlatform extends Platform {
+  constructor(pivotX, pivotY, orbitRadius, width, height, angularSpeed = 1.1, initialAngle = 0) {
+    const startX = pivotX + Math.cos(initialAngle) * orbitRadius - width / 2;
+    const startY = pivotY + Math.sin(initialAngle) * orbitRadius - height / 2;
+    super(startX, startY, width, height, "rotating");
+    this.pivotX = pivotX;
+    this.pivotY = pivotY;
+    this.orbitRadius = orbitRadius;
+    this.angularSpeed = angularSpeed;
+    this.angle = initialAngle;
+    this.dx = 0;
+    this.dy = 0;
+  }
+
+  update(dt) {
+    const prevX = this.x;
+    const prevY = this.y;
+    this.angle += this.angularSpeed * dt;
+    this.x = this.pivotX + Math.cos(this.angle) * this.orbitRadius - this.width / 2;
+    this.y = this.pivotY + Math.sin(this.angle) * this.orbitRadius - this.height / 2;
+    this.dx = this.x - prevX;
+    this.dy = this.y - prevY;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    // Architectural astrolabe spoke & central hub
+    ctx.strokeStyle = "rgba(184, 146, 74, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(this.pivotX, this.pivotY);
+    ctx.lineTo(this.x + this.width / 2, this.y + this.height / 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#b8924a";
+    ctx.beginPath();
+    ctx.arc(this.pivotX, this.pivotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating stone-and-brass platform
+    ctx.fillStyle = "#5c4d3c";
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(this.x, this.y, this.width, 4);
+    ctx.restore();
+  }
+}
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -878,6 +1262,7 @@ class Game {
     this.bridgeSolid = false;
     this.unstableTiles = [];
     this.movingPlatforms = [];
+    this.rotatingPlatforms = [];
     this.theodolites = [];
     this.anchors = [];
     this.mirrors = [];
@@ -988,6 +1373,10 @@ class Game {
         new MovingPlatform(135, 450, 75, 16, 185, 450, 1.4),
         new MovingPlatform(670, 250, 70, 16, 670, 210, 1.3),
       ];
+      this.rotatingPlatforms = [
+        new RotatingPlatform(435, 330, 68, 82, 16, 1.05, 0),
+        new RotatingPlatform(435, 330, 68, 82, 16, 1.05, Math.PI),
+      ];
       this.laserBridge = new Platform(745, 205, 100, 14, "bridge");
       this.goal = { x: 890, y: 149, width: 42, height: 56 };
     }
@@ -1060,8 +1449,8 @@ class Game {
 
     if (this.failed) return;
 
-    // Update moving platforms and carry player if standing on one
-    for (const mp of this.movingPlatforms) {
+    // Update moving & rotating platforms and carry player if standing on one
+    for (const mp of [...this.movingPlatforms, ...this.rotatingPlatforms]) {
       const wasStanding =
         this.player.onGround &&
         Math.abs(this.player.y + this.player.height - mp.y) <= 4 &&
@@ -1080,6 +1469,7 @@ class Game {
     const activePlatforms = [
       ...this.basePlatforms,
       ...this.movingPlatforms,
+      ...this.rotatingPlatforms,
       ...solidUnstable,
       ...(this.bridgeSolid && this.laserBridge ? [this.laserBridge] : []),
     ];
@@ -1194,6 +1584,10 @@ class Game {
 
     for (const mp of this.movingPlatforms) {
       mp.draw(this.ctx);
+    }
+
+    for (const rp of this.rotatingPlatforms) {
+      rp.draw(this.ctx);
     }
 
     for (const tile of this.unstableTiles) {
