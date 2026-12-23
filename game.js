@@ -691,23 +691,24 @@ class Game {
       this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
       this.goal = { x: 845, y: this.height - 104, width: 42, height: 56 };
     } else {
-      // Level 2: Unstable floor tiles in the renaissance dome scaffolds
-      this.player = new Player(50, this.height - 110);
-      this.theodolite = null;
-      this.anchor = null;
-      this.laserBridge = null;
+      // Level 2: Multi-height scaffolds, small chasms, unstable tiles, and a Theodolite bridge
+      this.player = new Player(45, this.height - 110);
+      this.theodolite = new Theodolite(715, 285);
       this.basePlatforms = [
-        new Platform(0, this.height - 48, 170, 48, "ground"),
-        new Platform(470, 360, 110, 18, "scaffold"),
-        new Platform(780, this.height - 48, 180, 48, "ground"),
+        new Platform(0, this.height - 48, 140, 48, "ground"),
+        new Platform(345, 390, 110, 18, "scaffold"),
+        new Platform(655, 285, 120, 18, "scaffold"),
+        new Platform(860, 285, 100, 18, "scaffold"),
       ];
       this.unstableTiles = [
-        new UnstableTile(210, 440, 95, 16),
-        new UnstableTile(345, 395, 95, 16),
-        new UnstableTile(625, 340, 110, 16),
-        new UnstableTile(670, 430, 90, 16),
+        new UnstableTile(195, 445, 90, 16),
+        new UnstableTile(505, 335, 95, 16),
+        new UnstableTile(490, 460, 95, 16),
+        new UnstableTile(630, 415, 95, 16),
       ];
-      this.goal = { x: 860, y: this.height - 104, width: 42, height: 56 };
+      this.anchor = { x: 874, y: 252, radius: 14 };
+      this.laserBridge = new Platform(775, 285, 85, 14, "bridge");
+      this.goal = { x: 895, y: 229, width: 42, height: 56 };
     }
   }
 
