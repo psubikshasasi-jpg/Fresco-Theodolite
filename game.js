@@ -960,16 +960,36 @@ class Game {
       this.laserBridge = new Platform(745, 210, 105, 14, "bridge");
       this.goal = { x: 895, y: 154, width: 42, height: 56 };
     } else {
-      // Level 4: Unlocked Grand Dome Sanctuary
-      this.player = new Player(45, this.height - 110);
-      this.theodolites = [new Theodolite(300, this.height - 48, 1, true)];
-      this.anchors = [{ x: 640, y: this.height - 82, radius: 14, active: false }];
-      this.basePlatforms = [
-        new Platform(0, this.height - 48, 340, 48, "ground"),
-        new Platform(620, this.height - 48, 340, 48, "ground"),
+      // Level 4: Grand Renaissance Dome Sanctuary (new environment + complex layout)
+      this.player = new Player(40, this.height - 110);
+      this.theodolites = [
+        new Theodolite(260, 410, 1, true),
+        new Theodolite(600, 275, 2, false),
       ];
-      this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
-      this.goal = { x: 855, y: this.height - 104, width: 42, height: 56 };
+      this.anchors = [
+        { x: 565, y: 241, radius: 13, active: false },
+        { x: 865, y: 171, radius: 14, active: false },
+      ];
+      this.mirrors = [
+        { x: 400, y: 175, radius: 15, active: false },
+        { x: 735, y: 105, radius: 15, active: false },
+      ];
+      this.basePlatforms = [
+        new Platform(0, this.height - 48, 130, 48, "ground"),
+        new Platform(215, 410, 95, 18, "scaffold"),
+        new Platform(550, 275, 105, 18, "scaffold"),
+        new Platform(845, 205, 115, 18, "ground"),
+      ];
+      this.unstableTiles = [
+        new UnstableTile(360, 355, 85, 16),
+        new UnstableTile(465, 315, 75, 16),
+      ];
+      this.movingPlatforms = [
+        new MovingPlatform(135, 450, 75, 16, 185, 450, 1.4),
+        new MovingPlatform(670, 250, 70, 16, 670, 210, 1.3),
+      ];
+      this.laserBridge = new Platform(745, 205, 100, 14, "bridge");
+      this.goal = { x: 890, y: 149, width: 42, height: 56 };
     }
   }
 
@@ -1164,6 +1184,10 @@ class Game {
   render() {
     this.background.draw(this.ctx);
 
+    if (this.currentLevel === 4) {
+      this.drawLevel4Environment(this.ctx);
+    }
+
     for (const platform of this.basePlatforms) {
       platform.draw(this.ctx);
     }
@@ -1205,6 +1229,46 @@ class Game {
     }
 
     this.drawHUD(this.ctx);
+  }
+
+  drawLevel4Environment(ctx) {
+    ctx.save();
+
+    // Large marble Corinthian columns
+    const colXs = [150, 480, 810];
+    for (const cx of colXs) {
+      ctx.fillStyle = "rgba(218, 204, 180, 0.16)";
+      ctx.fillRect(cx - 18, 90, 36, this.height - 90);
+      ctx.fillStyle = "rgba(184, 146, 74, 0.25)";
+      ctx.fillRect(cx - 24, 82, 48, 10);
+    }
+
+    // Decorative arched fresco paintings (lapis lazuli & terracotta)
+    const murals = [
+      { x: 315, y: 150, w: 120, h: 150, color: "rgba(44, 82, 130, 0.28)" },
+      { x: 645, y: 130, w: 120, h: 150, color: "rgba(158, 59, 51, 0.26)" },
+    ];
+    for (const m of murals) {
+      ctx.fillStyle = m.color;
+      ctx.beginPath();
+      ctx.arc(m.x + m.w / 2, m.y + 45, m.w / 2, Math.PI, 0);
+      ctx.lineTo(m.x + m.w, m.y + m.h);
+      ctx.lineTo(m.x, m.y + m.h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(212, 175, 110, 0.35)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Golden sunburst motif inside fresco
+      ctx.fillStyle = "rgba(232, 200, 120, 0.35)";
+      ctx.beginPath();
+      ctx.arc(m.x + m.w / 2, m.y + 55, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   drawPlasterSpread(ctx) {
