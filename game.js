@@ -473,18 +473,22 @@ class Player {
 }
 
 class Theodolite {
-  constructor(x, y) {
+  constructor(x, y, nodeIndex = 1, unlocked = true) {
     this.x = x;
     this.y = y;
     this.pivotY = y - 34;
+    this.nodeIndex = nodeIndex;
+    this.unlocked = unlocked;
+    this.aligned = false;
     this.angle = -Math.PI / 5; // Default upward-right sight angle
     this.minAngle = -Math.PI + 0.12;
     this.maxAngle = 0.22;
     this.rotateSpeed = 1.6;
-    this.active = true;
+    this.active = unlocked;
     this.targetPlatform = null;
     this.hitPoint = null;
     this.pulseTime = 0;
+    this.activationEffect = 0; // Expanding ring timer when aligned
   }
 
   aimAt(targetX, targetY) {
@@ -502,17 +506,22 @@ class Theodolite {
     this.active = !this.active;
   }
 
-  update(dt, input, platforms, worldWidth, worldHeight) {
+  update(dt, input, platforms, worldWidth, worldHeight, isControlled = true) {
     this.pulseTime += dt;
-
-    if (input.isAimUp()) {
-      this.angle = Math.max(this.minAngle, this.angle - this.rotateSpeed * dt);
-    }
-    if (input.isAimDown()) {
-      this.angle = Math.min(this.maxAngle, this.angle + this.rotateSpeed * dt);
+    if (this.activationEffect > 0) {
+      this.activationEffect = Math.max(0, this.activationEffect - dt * 1.8);
     }
 
-    if (!this.active) {
+    if (isControlled && this.unlocked) {
+      if (input.isAimUp()) {
+        this.angle = Math.max(this.minAngle, this.angle - this.rotateSpeed * dt);
+      }
+      if (input.isAimDown()) {
+        this.angle = Math.min(this.maxAngle, this.angle + this.rotateSpeed * dt);
+      }
+    }
+
+    if (!this.active || !this.unlocked) {
       this.targetPlatform = null;
       this.hitPoint = null;
       return;
@@ -599,10 +608,26 @@ class Theodolite {
     ctx.stroke();
 
     // Plaster-mosaic base plate
-    ctx.fillStyle = "#d9cbb5";
+    ctx.fillStyle = this.aligned ? "#4fffe0" : "#d9cbb5";
     ctx.fillRect(this.x - 10, this.pivotY + 2, 20, 6);
     ctx.fillStyle = "#b8924a";
     ctx.fillRect(this.x - 8, this.pivotY + 3, 16, 2);
+
+    // Node index badge
+    ctx.fillStyle = this.unlocked ? "#f2e8d5" : "#7a6f62";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`N${this.nodeIndex}`, this.x, this.pivotY - 14);
+
+    // Expanding activation ring effect
+    if (this.activationEffect > 0) {
+      const radius = (1 - this.activationEffect) * 42 + 10;
+      ctx.strokeStyle = `rgba(79, 255, 224, ${this.activationEffect})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(this.x, this.pivotY, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Glowing laser aiming line
     if (this.active && this.hitPoint) {
@@ -677,23 +702,32 @@ class Game {
     this.levelComplete = false;
     this.bridgeSolid = false;
     this.unstableTiles = [];
+    this.theodolites = [];
+    this.anchors = [];
 
     if (levelNum === 1) {
       this.player = new Player(60, this.height - 110);
-      this.theodolite = new Theodolite(295, this.height - 48);
+      this.theodolites = [new Theodolite(295, this.height - 48, 1, true)];
+      this.anchors = [{ x: 632, y: this.height - 82, radius: 14, active: false }];
       this.basePlatforms = [
         new Platform(0, this.height - 48, 340, 48, "ground"),
         new Platform(620, this.height - 48, 340, 48, "ground"),
         new Platform(110, 395, 150, 18, "scaffold"),
         new Platform(220, 310, 140, 18, "scaffold"),
       ];
-      this.anchor = { x: 632, y: this.height - 82, radius: 14 };
       this.laserBridge = new Platform(340, this.height - 48, 280, 14, "bridge");
       this.goal = { x: 845, y: this.height - 104, width: 42, height: 56 };
     } else {
-      // Level 2: Multi-height scaffolds, small chasms, unstable tiles, and a Theodolite bridge
+      // Level 2: Multi-height scaffolds, unstable tiles, and 2 ordered Theodolite nodes
       this.player = new Player(45, this.height - 110);
-      this.theodolite = new Theodolite(715, 285);
+      this.theodolites = [
+        new Theodolite(400, 390, 1, true),
+        new Theodolite(715, 285, 2, false),
+      ];
+      this.anchors = [
+        { x: 668, y: 252, radius: 13, active: false },
+        { x: 874, y: 252, radius: 14, active: false },
+      ];
       this.basePlatforms = [
         new Platform(0, this.height - 48, 140, 48, "ground"),
         new Platform(345, 390, 110, 18, "scaffold"),
@@ -706,10 +740,18 @@ class Game {
         new UnstableTile(490, 460, 95, 16),
         new UnstableTile(630, 415, 95, 16),
       ];
-      this.anchor = { x: 874, y: 252, radius: 14 };
       this.laserBridge = new Platform(775, 285, 85, 14, "bridge");
       this.goal = { x: 895, y: 229, width: 42, height: 56 };
     }
+  }
+
+  getActiveControlledNode() {
+    // Control the first unlocked & unaligned node, or the last unlocked node
+    for (const node of this.theodolites) {
+      if (node.unlocked && !node.aligned) return node;
+    }
+    const unlocked = this.theodolites.filter((n) => n.unlocked);
+    return unlocked.length > 0 ? unlocked[unlocked.length - 1] : null;
   }
 
   bindTheodoliteControls() {
@@ -722,21 +764,24 @@ class Game {
     };
 
     this.canvas.addEventListener("mousemove", (e) => {
-      if (!this.theodolite) return;
+      const node = this.getActiveControlledNode();
+      if (!node) return;
       const pos = getCanvasCoords(e);
-      this.theodolite.aimAt(pos.x, pos.y);
+      node.aimAt(pos.x, pos.y);
     });
 
     this.canvas.addEventListener("click", (e) => {
-      if (!this.theodolite) return;
+      const node = this.getActiveControlledNode();
+      if (!node) return;
       const pos = getCanvasCoords(e);
-      this.theodolite.aimAt(pos.x, pos.y);
-      this.theodolite.toggle();
+      node.aimAt(pos.x, pos.y);
+      node.toggle();
     });
 
     window.addEventListener("keydown", (e) => {
-      if (e.code === "KeyF" && this.theodolite) {
-        this.theodolite.toggle();
+      if (e.code === "KeyF") {
+        const node = this.getActiveControlledNode();
+        if (node) node.toggle();
       }
       if (e.code === "Enter" && this.levelComplete && this.currentLevel === 1) {
         this.loadLevel(2);
@@ -773,20 +818,39 @@ class Game {
       tile.update(dt, this.player);
     }
 
-    if (this.theodolite) {
-      this.theodolite.update(dt, this.input, this.basePlatforms, this.width, this.height);
+    const controlledNode = this.getActiveControlledNode();
+    for (let i = 0; i < this.theodolites.length; i++) {
+      const node = this.theodolites[i];
+      const anchor = this.anchors[i];
+      node.update(dt, this.input, this.basePlatforms, this.width, this.height, node === controlledNode);
 
-      // Check if theodolite laser is aligned with the receiving mosaic anchor
-      this.bridgeSolid = false;
-      if (this.theodolite.active && this.theodolite.hitPoint && this.anchor) {
-        const dx = this.anchor.x - this.theodolite.x;
-        const dy = this.anchor.y - this.theodolite.pivotY;
+      const prevAligned = node.aligned;
+      node.aligned = false;
+      if (node.unlocked && node.active && node.hitPoint && anchor) {
+        const dx = anchor.x - node.x;
+        const dy = anchor.y - node.pivotY;
         const targetAngle = Math.atan2(dy, dx);
-        if (Math.abs(this.theodolite.angle - targetAngle) < 0.085) {
-          this.bridgeSolid = true;
+        if (Math.abs(node.angle - targetAngle) < 0.085) {
+          node.aligned = true;
+          if (!prevAligned) {
+            node.activationEffect = 1.0;
+          }
+        }
+      }
+      if (anchor) anchor.active = node.aligned;
+
+      // Unlock next node in sequence when this node is aligned
+      if (node.aligned && i + 1 < this.theodolites.length) {
+        if (!this.theodolites[i + 1].unlocked) {
+          this.theodolites[i + 1].unlocked = true;
+          this.theodolites[i + 1].active = true;
+          this.theodolites[i + 1].activationEffect = 1.0;
         }
       }
     }
+
+    // Bridge solidifies only when all nodes are aligned in order
+    this.bridgeSolid = this.theodolites.length > 0 && this.theodolites.every((n) => n.aligned);
 
     // Check level completion
     if (!this.levelComplete && this.player.intersects(this.goal)) {
@@ -806,28 +870,56 @@ class Game {
     }
 
     if (this.laserBridge) this.drawLaserBridge(this.ctx);
-    if (this.anchor) this.drawAnchor(this.ctx);
+    this.drawConnections(this.ctx);
+    for (const anchor of this.anchors) {
+      this.drawAnchor(this.ctx, anchor);
+    }
     this.drawGoal(this.ctx);
 
-    if (this.theodolite) this.theodolite.draw(this.ctx);
+    for (const node of this.theodolites) {
+      node.draw(this.ctx);
+    }
     this.player.draw(this.ctx);
 
     this.drawHUD(this.ctx);
   }
 
-  drawAnchor(ctx) {
+  drawConnections(ctx) {
+    if (this.theodolites.length < 2) return;
+    ctx.save();
+    for (let i = 0; i < this.theodolites.length - 1; i++) {
+      const a = this.anchors[i];
+      const nextNode = this.theodolites[i + 1];
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(nextNode.x, nextNode.pivotY);
+      if (a.active) {
+        ctx.strokeStyle = "rgba(79, 255, 224, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = "rgba(184, 146, 74, 0.3)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawAnchor(ctx, anchor) {
     ctx.save();
     // Stone pedestal
     ctx.fillStyle = "#5c4f42";
-    ctx.fillRect(this.anchor.x - 10, this.anchor.y + 10, 20, 24);
+    ctx.fillRect(anchor.x - 10, anchor.y + 10, 20, 24);
 
     // Mosaic receiving ring
     ctx.beginPath();
-    ctx.arc(this.anchor.x, this.anchor.y, this.anchor.radius, 0, Math.PI * 2);
-    ctx.fillStyle = this.bridgeSolid ? "#4fffe0" : "#3a3028";
+    ctx.arc(anchor.x, anchor.y, anchor.radius, 0, Math.PI * 2);
+    ctx.fillStyle = anchor.active ? "#4fffe0" : "#3a3028";
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = this.bridgeSolid ? "#d8fff8" : "#b8924a";
+    ctx.strokeStyle = anchor.active ? "#d8fff8" : "#b8924a";
     ctx.stroke();
     ctx.restore();
   }
@@ -872,15 +964,15 @@ class Game {
     ctx.save();
 
     // Objective indicator (top-left)
+    const alignedCount = this.theodolites.filter((n) => n.aligned).length;
+    const totalNodes = this.theodolites.length;
     let objectiveText;
     if (this.levelComplete) {
       objectiveText = `Level ${this.currentLevel} Complete!`;
-    } else if (this.currentLevel === 1) {
-      objectiveText = this.bridgeSolid
-        ? "L1: Cross the Laser Viaduct to the Fresco Altar"
-        : "L1: Align Theodolite with the Mosaic Anchor";
+    } else if (this.bridgeSolid) {
+      objectiveText = `L${this.currentLevel}: Cross the Laser Viaduct to the Fresco Altar`;
     } else {
-      objectiveText = "L2: Cross the Unstable Scaffold Tiles to the Altar";
+      objectiveText = `L${this.currentLevel}: Align Theodolite Nodes (${alignedCount}/${totalNodes})`;
     }
 
     ctx.fillStyle = "rgba(27, 22, 18, 0.82)";
